@@ -7,6 +7,7 @@ use rune_kit::{Button, ButtonVariant, ComboboxOption, ComboboxState, Switch};
 struct Gallery {
     light: bool,
     dialog: bool,
+    summary: bool,
     notifications: bool,
     slide: bool,
     confirmed: bool,
@@ -44,6 +45,16 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
             .configure(|menu| menu.on_choose(|s, id, _| s.frequency = Some(id.to_owned())))
             .build(k, &mut layer),
         );
+    } else if s.summary {
+        Modal::new("summary", "Weekly summary")
+            .back_button()
+            .on_close(|s: &mut Gallery| s.summary = false)
+            .child(
+                text("Get a recap every Monday.")
+                    .font(k.ty.ui)
+                    .color(k.c.text_base),
+            )
+            .build(k, cx, &mut layer);
     } else if s.dialog {
         Modal::new("preferences", "Notifications")
             .description("Choose when to receive updates.")
@@ -118,6 +129,10 @@ fn main() {
             ("dialog", |s| {
                 s.dialog = true;
                 s.notifications = true;
+            }),
+            ("dialog-back", |s| {
+                s.dialog = true;
+                s.summary = true;
             }),
             ("sheet", |s| {
                 s.dialog = true;
