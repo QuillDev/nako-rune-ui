@@ -90,6 +90,12 @@ fn live_sheet(rt_id: u64, key: &str) -> Rc<LiveSheet> {
     })
 }
 
+enum DismissButton {
+    Close,
+    Back,
+    Hidden,
+}
+
 /// Shared modal surface used throughout the app.
 ///
 /// Renders as a centered dialog on desktop widths and a bottom sheet (with grabber,
@@ -101,7 +107,7 @@ pub struct Modal<S> {
     width: f32,
     body: Vec<El>,
     footer: Option<El>,
-    close_button: bool,
+    dismiss: DismissButton,
     on_close: Option<Box<dyn Fn(&mut S)>>,
 }
 
@@ -114,7 +120,7 @@ impl<S: ModalHost> Modal<S> {
             width: DEFAULT_WIDTH,
             body: Vec::new(),
             footer: None,
-            close_button: true,
+            dismiss: DismissButton::Close,
             on_close: None,
         }
     }
@@ -147,7 +153,17 @@ impl<S: ModalHost> Modal<S> {
     }
 
     pub fn close_button(mut self, shown: bool) -> Self {
-        self.close_button = shown;
+        self.dismiss = if shown {
+            DismissButton::Close
+        } else {
+            DismissButton::Hidden
+        };
+        self
+    }
+
+    /// Show a leading back arrow instead of the close button when dismissal returns to a parent.
+    pub fn back_button(mut self) -> Self {
+        self.dismiss = DismissButton::Back;
         self
     }
 
@@ -214,8 +230,7 @@ impl<S: ModalHost> Modal<S> {
             .pt(pt)
             .pb(pb)
             .gap(12.0)
-            .items_start()
-            .child(title_col);
+            .items_start();
 
         if let Some(handler) = drag {
             header = header
@@ -224,23 +239,26 @@ impl<S: ModalHost> Modal<S> {
                 .on_drag_handler(handler);
         }
 
-        if self.close_button {
-            header = header.child(
-                IconButton::new(k.glyph.close)
-                    .variant(IconButtonVariant::Ghost)
-                    .control_size(ControlSize::Regular)
-                    .label("Close")
-                    .build(k)
-                    .key("close")
-                    .size(k.text_size(22.0), k.text_size(22.0))
-                    .radius(999.0)
-                    .mt(-2.0)
-                    .mr(-2.0)
-                    .on_press_handler(close.clone()),
-            );
+        let (glyph, label, key) = match self.dismiss {
+            DismissButton::Close => (k.glyph.close, "Close", "close"),
+            DismissButton::Back => (&crate::icons::ARROW_LEFT, "Back", "back"),
+            DismissButton::Hidden => return header.child(title_col),
+        };
+        let button = IconButton::new(glyph)
+            .variant(IconButtonVariant::Ghost)
+            .control_size(ControlSize::Regular)
+            .label(label)
+            .build(k)
+            .key(key)
+            .size(k.text_size(22.0), k.text_size(22.0))
+            .radius(999.0)
+            .mt(-2.0)
+            .on_press_handler(close.clone());
+        if matches!(self.dismiss, DismissButton::Back) {
+            header.gap(8.0).child(button.ml(-2.0)).child(title_col)
+        } else {
+            header.child(title_col).child(button.mr(-2.0))
         }
-
-        header
     }
 
     fn build_dialog(self, k: &Kit, cx: &Cx<S>, close: TxHandler, layer: &mut Vec<El>) {
