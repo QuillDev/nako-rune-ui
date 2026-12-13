@@ -253,7 +253,7 @@ impl<S: ModalHost> Modal<S> {
             .size(k.text_size(22.0), k.text_size(22.0))
             .radius(999.0)
             .mt(-2.0)
-            .on_press_handler(close.clone());
+            .on_press(close.clone());
         if matches!(self.dismiss, DismissButton::Back) {
             header.gap(8.0).child(button.ml(-2.0)).child(title_col)
         } else {

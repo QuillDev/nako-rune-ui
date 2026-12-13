@@ -3,6 +3,7 @@
 pub mod drawer;
 pub mod dropdown;
 pub mod icons;
+pub mod input;
 pub mod lightbox;
 pub mod modal;
 pub mod slide_confirm;
@@ -10,6 +11,7 @@ pub mod theme;
 
 pub use drawer::{PHONE_BREAKPOINT, is_phone};
 pub use dropdown::{dropdown, dropdown_trigger};
+pub use input::{TextArea, TextInput, input_app};
 pub use modal::Modal;
 pub use rune;
 pub use rune_kit;
