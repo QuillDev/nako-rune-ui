@@ -6,6 +6,10 @@ Shared controls and a light and dark theme for [Rune](https://github.com/anomaly
 
 <img src="images/buttons.png" width="388" alt="Dark buttons: Cancel, Settings and New folder"> <img src="images/buttons-light.png" width="388" alt="Light buttons: Cancel, Settings and New folder">
 
+### Dropdown
+
+Use `nako_rune_ui::dropdown` for value pickers. It provides a pill and a searchable menu. Each row has a radius of half its height. The menu adds the row inset to that radius so the bottom corners share a center. Use `dropdown_trigger` for a custom popover that needs the same pill. Try `cargo run --example gallery -- --scene dropdown` or `--scene dropdown-light`.
+
 ### Slide to confirm
 
 <img src="images/slide.png" width="388" alt="Slide to confirm with a pink arrow handle">

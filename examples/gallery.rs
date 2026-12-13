@@ -1,7 +1,7 @@
 //! Run with `cargo run --example gallery -- --scene dialog`.
-use nako_rune_ui::{Modal, icons, modal::ModalHost, nako_kit, slide_to_confirm};
+use nako_rune_ui::{Modal, dropdown, icons, modal::ModalHost, nako_kit, slide_to_confirm};
 use rune::{App, AppSpec, Cx, El, col, row, text};
-use rune_kit::{Button, ButtonVariant, Switch};
+use rune_kit::{Button, ButtonVariant, ComboboxOption, ComboboxState, Switch};
 
 #[derive(Default)]
 struct Gallery {
@@ -10,6 +10,9 @@ struct Gallery {
     notifications: bool,
     slide: bool,
     confirmed: bool,
+    dropdown: bool,
+    picker: ComboboxState,
+    frequency: Option<String>,
 }
 
 impl ModalHost for Gallery {
@@ -22,7 +25,26 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
     let k = &nako_kit(!s.light);
     let mut page = col().w_full().h_full().center().fill(k.c.page);
     let mut layer = Vec::new();
-    if s.dialog {
+    if s.dropdown {
+        let choices = [
+            ComboboxOption::new("day", "Daily"),
+            ComboboxOption::new("week", "Weekly"),
+            ComboboxOption::new("month", "Monthly"),
+        ];
+        page = page.child(
+            dropdown(
+                k,
+                "frequency",
+                "Frequency",
+                s.frequency.as_deref(),
+                &s.picker,
+                &choices,
+                |s: &mut Gallery| &mut s.picker,
+            )
+            .configure(|menu| menu.on_choose(|s, id, _| s.frequency = Some(id.to_owned())))
+            .build(k, &mut layer),
+        );
+    } else if s.dialog {
         Modal::new("preferences", "Notifications")
             .description("Choose when to receive updates.")
             .child(
@@ -87,6 +109,11 @@ fn main() {
         scenes: &[
             ("buttons", |_| {}),
             ("buttons-light", |s| s.light = true),
+            ("dropdown", |s| s.dropdown = true),
+            ("dropdown-light", |s| {
+                s.light = true;
+                s.dropdown = true;
+            }),
             ("slide", |s| s.slide = true),
             ("dialog", |s| {
                 s.dialog = true;
