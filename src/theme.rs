@@ -333,6 +333,7 @@ pub fn nako_kit(dark: bool) -> Kit {
     kit.metrics.progress = Some(rune_kit::ProgressMetrics {
         height: 5.0,
         border_width: 0.0,
+        track_radius: 999.0,
         fill_radius: 999.0,
     });
 

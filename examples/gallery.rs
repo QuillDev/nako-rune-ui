@@ -1,10 +1,16 @@
 //! Run with `cargo run --example gallery -- --scene dialog`.
-use nako_rune_ui::{Modal, dropdown, icons, modal::ModalHost, nako_kit, slide_to_confirm};
-use rune::{App, AppSpec, Cx, El, col, row, text};
+use nako_rune_ui::{
+    Modal, TextArea, TextInput, dropdown, icons, input_app, modal::ModalHost, nako_kit,
+    slide_to_confirm,
+};
+use rune::{AppSpec, Cx, El, TextEdit, col, row, text};
 use rune_kit::{Button, ButtonVariant, ComboboxOption, ComboboxState, Switch};
 
 #[derive(Default)]
 struct Gallery {
+    inputs: bool,
+    name: TextEdit,
+    notes: TextEdit,
     light: bool,
     dialog: bool,
     summary: bool,
@@ -26,7 +32,31 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
     let k = &nako_kit(!s.light);
     let mut page = col().w_full().h_full().center().fill(k.c.page);
     let mut layer = Vec::new();
-    if s.dropdown {
+    if s.inputs || cfg!(target_arch = "wasm32") {
+        page = page.child(
+            col()
+                .w(300.)
+                .gap(12.)
+                .child(
+                    TextInput::new("name", &s.name)
+                        .width(None)
+                        .label("Name")
+                        .placeholder("Name")
+                        .autofill(rune::Autofill::Name)
+                        .on_edit(|s: &mut Gallery| &mut s.name)
+                        .build(k),
+                )
+                .child(
+                    TextArea::new("notes", &s.notes)
+                        .width(None)
+                        .label("Notes")
+                        .placeholder("Notes")
+                        .auto_grow(3, 6)
+                        .on_edit(|s: &mut Gallery| &mut s.notes)
+                        .build(k),
+                ),
+        );
+    } else if s.dropdown {
         let choices = [
             ComboboxOption::new("day", "Daily"),
             ComboboxOption::new("week", "Weekly"),
@@ -116,8 +146,9 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
 }
 
 fn main() {
-    App::new(AppSpec::<Gallery> {
+    input_app(AppSpec::<Gallery> {
         scenes: &[
+            ("inputs", |s| s.inputs = true),
             ("buttons", |_| {}),
             ("buttons-light", |s| s.light = true),
             ("dropdown", |s| s.dropdown = true),
