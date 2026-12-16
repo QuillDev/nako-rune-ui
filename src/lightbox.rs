@@ -21,6 +21,7 @@ const DRAG_MOVE_THRESHOLD: f32 = 6.0;
 const EASE_DURATION: f64 = 0.2;
 const MARGIN: f32 = 16.0;
 pub const CORNER_SIZE: f32 = 36.0;
+const ARROW_IDLE_MS: i64 = 1_000;
 const ARROW_SIZE: f32 = 40.0;
 const EDGE_INSET: f32 = 12.0;
 
@@ -69,6 +70,7 @@ pub struct LightboxState {
     drag: DragSession,
     layout: Cell<Layout>,
     reduced_motion: Cell<bool>,
+    arrows_until: Cell<Option<i64>>,
     live_offset: Live<[f32; 2]>,
 }
 
@@ -87,11 +89,13 @@ impl LightboxState {
             drag: DragSession::default(),
             layout: Cell::new(Layout::default()),
             reduced_motion: Cell::new(false),
+            arrows_until: Cell::new(None),
             live_offset: Live::new([0.0, 0.0]),
         }
     }
 
     pub fn reset(&mut self) {
+        self.arrows_until.set(None);
         self.view = FIT_VIEW;
         self.pull = 0.0;
         self.ease = None;
@@ -457,6 +461,80 @@ pub trait LightboxHost: ModalHost {
     fn step_lightbox(&mut self, delta: isize);
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum GalleryKind {
+    Image,
+    Video,
+    Page,
+}
+
+impl LightboxState {
+    pub fn gallery_arrows<S: LightboxHost>(
+        &self,
+        mut root: El,
+        cx: &Cx<S>,
+        kind: GalleryKind,
+        index: usize,
+        count: usize,
+    ) -> El {
+        let phone = is_phone(cx);
+        if count < 2 || (phone && kind != GalleryKind::Page) {
+            return root;
+        }
+        if kind != GalleryKind::Page && !cx.touch_controls() {
+            root = root.on_pointer_move_local(|s: &mut S, _, tx| {
+                let now = tx.unix_ms();
+                let previous = s.lightbox_mut().arrows_until.replace(Some(now + ARROW_IDLE_MS));
+                if previous.is_some_and(|until| now < until) {
+                    tx.live_only();
+                }
+            });
+            let now = cx.unix_ms();
+            let until = self.arrows_until.get().unwrap_or(now + ARROW_IDLE_MS);
+            if now >= until {
+                return root;
+            }
+            self.arrows_until.set(Some(until));
+            cx.wake_at_unix(until);
+        }
+        let (prev, next) = match kind {
+            GalleryKind::Image => ("Previous image", "Next image"),
+            GalleryKind::Video => ("Previous video", "Next video"),
+            GalleryKind::Page => ("Previous page", "Next page"),
+        };
+        let [top, right, bottom, left] = cx.safe_area();
+        let height = cx.window_size().1;
+        let mid_y = if phone {
+            height - bottom - ARROW_SIZE - EDGE_INSET
+        } else {
+            ((height - ARROW_SIZE) / 2.0).max(EDGE_INSET + top + CORNER_SIZE + 8.0)
+        };
+        let arrow = |key, icon, label: &'static str| {
+            let button = floating_circle(key, ARROW_SIZE, icon, 20.0, label);
+            if cx.is_reduced_motion() || cx.system_reduced_motion() {
+                button.transition(Transition::none())
+            } else {
+                button.transition(Transition::opacity())
+            }
+        };
+        if index > 0 {
+            root = root.child(
+                arrow("lightbox-prev", &icons::CHEVRON_LEFT, prev)
+                    .absolute(EDGE_INSET + left, mid_y)
+                    .on_press(|s: &mut S| s.step_lightbox(-1)),
+            );
+        }
+        if index + 1 < count {
+            root = root.child(
+                arrow("lightbox-next", &icons::CHEVRON_RIGHT, next)
+                    .pin(None, Some(mid_y), Some(EDGE_INSET + right), None)
+                    .on_press(|s: &mut S| s.step_lightbox(1)),
+            );
+        }
+        root
+    }
+}
+
 pub struct Lightbox<'a> {
     pub image: Option<&'a rune::Image>,
     pub key: &'a str,
@@ -488,7 +566,6 @@ impl Lightbox<'_> {
         let win = cx.window_size();
         let window = [win.0.max(1.0), win.1.max(1.0)];
         let safe = cx.safe_area();
-        let phone = is_phone(cx);
         let reduced = cx.is_reduced_motion() || cx.system_reduced_motion();
         state.reduced_motion.set(reduced);
 
@@ -681,44 +758,8 @@ impl Lightbox<'_> {
                     ),
             );
         }
-        if (!phone || pages) && count > 1 {
-            let mid_y = if phone {
-                window[1] - safe[2] - ARROW_SIZE - EDGE_INSET
-            } else {
-                ((window[1] - ARROW_SIZE) / 2.0).max(top_inset + CORNER_SIZE + 8.0)
-            };
-            if has_prev {
-                root = root.child(
-                    floating_circle(
-                        "lightbox-prev",
-                        ARROW_SIZE,
-                        &icons::CHEVRON_LEFT,
-                        20.0,
-                        if pages {
-                            "Previous page"
-                        } else {
-                            "Previous image"
-                        },
-                    )
-                    .absolute(EDGE_INSET + safe[3], mid_y)
-                    .on_press(|s: &mut S| s.step_lightbox(-1)),
-                );
-            }
-            if has_next {
-                root = root.child(
-                    floating_circle(
-                        "lightbox-next",
-                        ARROW_SIZE,
-                        &icons::CHEVRON_RIGHT,
-                        20.0,
-                        if pages { "Next page" } else { "Next image" },
-                    )
-                    .pin(None, Some(mid_y), Some(EDGE_INSET + safe[1]), None)
-                    .on_press(|s: &mut S| s.step_lightbox(1)),
-                );
-            }
-        }
-
+        let kind = if pages { GalleryKind::Page } else { GalleryKind::Image };
+        root = state.gallery_arrows(root, cx, kind, index, count);
         root = root.child(top_right);
         layer.push(root);
     }

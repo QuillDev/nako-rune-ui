@@ -3,11 +3,14 @@ use nako_rune_ui::{
     Modal, TextArea, TextInput, dropdown, icons, input_app, modal::ModalHost, nako_kit,
     slide_to_confirm,
 };
+use nako_rune_ui::lightbox::{GalleryKind, LightboxHost, LightboxState};
 use rune::{AppSpec, Cx, El, TextEdit, col, row, text};
 use rune_kit::{Button, ButtonVariant, ComboboxOption, ComboboxState, Switch};
 
 #[derive(Default)]
 struct Gallery {
+    gallery: Option<usize>,
+    lightbox: LightboxState,
     inputs: bool,
     name: TextEdit,
     notes: TextEdit,
@@ -22,6 +25,19 @@ struct Gallery {
     frequency: Option<String>,
 }
 
+impl LightboxHost for Gallery {
+    fn lightbox_mut(&mut self) -> &mut LightboxState {
+        &mut self.lightbox
+    }
+
+    fn step_lightbox(&mut self, delta: isize) {
+        if let Some(index) = &mut self.gallery {
+            *index = index.saturating_add_signed(delta).min(2);
+            self.lightbox.reset();
+        }
+    }
+}
+
 impl ModalHost for Gallery {
     fn close_modal(&mut self) {
         self.dialog = false;
@@ -32,7 +48,10 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
     let k = &nako_kit(!s.light);
     let mut page = col().w_full().h_full().center().fill(k.c.page);
     let mut layer = Vec::new();
-    if s.inputs || cfg!(target_arch = "wasm32") {
+    if let Some(index) = s.gallery {
+        let slide = page.child(text(format!("{} / 3", index + 1)).color(k.c.text_base));
+        page = s.lightbox.gallery_arrows(slide, cx, GalleryKind::Image, index, 3);
+    } else if s.inputs || cfg!(target_arch = "wasm32") {
         page = page.child(
             col()
                 .w(300.)
@@ -148,6 +167,7 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
 fn main() {
     input_app(AppSpec::<Gallery> {
         scenes: &[
+            ("arrows", |s| s.gallery = Some(1)),
             ("inputs", |s| s.inputs = true),
             ("buttons", |_| {}),
             ("buttons-light", |s| s.light = true),
