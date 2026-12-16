@@ -1,8 +1,8 @@
 //! Standard editors. Rune owns the field except on touch browsers, where a hosted
 //! HTML editor lets the system handle selection, paste, IME and autofill.
 use rune::{
-    App, AppSpec, Autofill, ClipboardContent, El, FileHandle, Icon, InputMode, KeyEvent, TextEdit,
-    TextStyle, Tx,
+    App, AppSpec, Autofill, ClipboardContent, El, FileHandle, Icon, InputMode, KeyEvent, PillStyle,
+    Pixels, Span, TextEdit, TextStyle, Tx,
 };
 use rune_kit::Kit;
 
@@ -20,6 +20,11 @@ pub fn input_app<S: 'static>(spec: AppSpec<S>) -> App<S> {
 
 pub type TextInput<'a, S> = Field<'a, S, false>;
 pub type TextArea<'a, S> = Field<'a, S, true>;
+
+struct Pills {
+    style: PillStyle,
+    image: Box<dyn Fn(&str) -> Option<Pixels>>,
+}
 
 type Action<S> = Box<dyn Fn(&mut S, &mut Tx)>;
 type KeyHandler<S> = Box<dyn Fn(&mut S, &KeyEvent, &mut Tx) -> bool>;
@@ -59,6 +64,7 @@ pub struct Field<'a, S, const AREA: bool> {
     autofill: Autofill,
     rows: (usize, usize),
     scroll_bar: bool,
+    pills: Option<Pills>,
     paste: Option<PasteHandler<S>>,
     events: Events<S>,
 }
@@ -94,6 +100,7 @@ impl<'a, S: 'static, const AREA: bool> Field<'a, S, AREA> {
             autofill: Autofill::Off,
             rows: (3, 3),
             scroll_bar: false,
+            pills: None,
             paste: None,
             events: Events {
                 edit: None,
@@ -248,6 +255,27 @@ impl<S: 'static> TextInput<'_, S> {
 
 impl<S: 'static> TextArea<'_, S> {
     setters!(scroll_bar:bool);
+    /// Hosted browser textareas can only edit plain text. Keep tokens literal there.
+    pub fn supports_pills() -> bool {
+        #[cfg(target_arch = "wasm32")]
+        if web::enabled::<S>() {
+            return false;
+        }
+        true
+    }
+    /// Style `TextEdit` pills and copy their IDs as plain text. A per-ID image
+    /// overrides the style's icon.
+    pub fn pills(
+        mut self,
+        style: PillStyle,
+        image: impl Fn(&str) -> Option<Pixels> + 'static,
+    ) -> Self {
+        self.pills = Some(Pills {
+            style,
+            image: Box::new(image),
+        });
+        self
+    }
     pub fn auto_grow(mut self, min: usize, max: usize) -> Self {
         self.rows = (min.max(1), max.max(min).max(1));
         self
@@ -282,6 +310,18 @@ impl<S: 'static> TextArea<'_, S> {
                 .scroll_bar(self.scroll_bar);
             if let Some(h) = self.height {
                 field = field.max_height(h);
+            }
+            if let Some(pills) = self.pills {
+                let spans: Vec<_> = self
+                    .edit
+                    .pills()
+                    .map(|(r, _)| Span::new(r.start, r.end).weight(500.))
+                    .collect();
+                field = field
+                    .spans(spans)
+                    .pill_style(move |_| pills.style)
+                    .pill_image(pills.image)
+                    .pill_copy_text(|id| Some(id.to_owned()));
             }
             if let Some(paste) = self.paste {
                 field = field.on_input_paste(paste);
