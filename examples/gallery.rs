@@ -68,6 +68,7 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
                 .child(
                     TextArea::new("notes", &s.notes)
                         .width(None)
+                        .pills(rune::PillStyle::new().icon(&icons::USER).radius(999.), |_| None)
                         .label("Notes")
                         .placeholder("Notes")
                         .auto_grow(3, 6)
@@ -168,7 +169,15 @@ fn main() {
     input_app(AppSpec::<Gallery> {
         scenes: &[
             ("arrows", |s| s.gallery = Some(1)),
-            ("inputs", |s| s.inputs = true),
+            ("inputs", |s| {
+                s.inputs = true;
+                s.notes = TextEdit::new("Share with ");
+                if TextArea::<Gallery>::supports_pills() {
+                    s.notes.insert_pill("@team", "Design team");
+                } else {
+                    s.notes.insert("@team");
+                }
+            }),
             ("buttons", |_| {}),
             ("buttons-light", |s| s.light = true),
             ("dropdown", |s| s.dropdown = true),
