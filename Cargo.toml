@@ -8,8 +8,8 @@ repository = "https://github.com/QuillDev/nako-rune-ui"
 publish = false
 
 [dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b", default-features = false, features = ["svg"] }
-rune-kit = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b", default-features = false }
+rune = { git = "https://github.com/anomalyco/rune", rev = "a23d90fb8ea63b7c7b34aad2699e696b57797a29", default-features = false, features = ["svg"] }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "a23d90fb8ea63b7c7b34aad2699e696b57797a29", default-features = false }
 serde = { version = "1", features = ["derive"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
@@ -19,14 +19,7 @@ wasm-bindgen-futures = "0.4"
 web-sys = { version = "0.3", features = ["HtmlElement", "KeyboardEvent", "File", "Navigator", "Window"] }
 
 [dev-dependencies]
-rune = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b", default-features = false, features = ["accessibility", "embedded-fonts", "metal-backend", "wayland-csd-frame", "x11"] }
-
-[patch.crates-io]
-winit = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b" }
-sctk-adwaita = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b" }
-parley_engine = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b" }
-wgpu-hal = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b" }
-naga = { git = "https://github.com/anomalyco/rune", rev = "22445327ae9442eab686aac7df4db9ac9d7ccf3b" }
+rune = { git = "https://github.com/anomalyco/rune", rev = "a23d90fb8ea63b7c7b34aad2699e696b57797a29", default-features = false, features = ["accessibility", "embedded-fonts", "metal-backend", "wayland-csd-frame", "x11", "uber-shaders", "layer-effects", "retained-paint", "partial-damage", "cpu-boot", "desktop-shell", "text-edit", "text-selection", "virtual-list", "animated", "svg-raster", "wgsl-compiler", "metal-wgsl-compiler", "macos-standard-menus", "spellcheck", "devtools"] }
 
 [profile.dev]
 debug = "line-tables-only"
