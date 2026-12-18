@@ -27,7 +27,7 @@ export function editor(host, form, area, send) {
     const listen = (target, name, callback, capture = false) =>
         target.addEventListener(name, callback, {signal: events.signal, capture});
     let composing = false, secure = false, submit = false, keys = false, files = false;
-    let height = 0, pending = false;
+    let height = 0, pending = false, shiftEnter = false;
     const measure = () => {
         if (!area || !input.clientWidth) return;
         const top = input.scrollTop;
@@ -51,7 +51,7 @@ export function editor(host, form, area, send) {
     listen(input, 'change', sync);
     listen(input, 'commit', () => { if (submit && !composing) send('submit'); });
     listen(input, 'focus', () => send('focus'));
-    listen(input, 'blur', () => { composing = false; send('blur'); });
+    listen(input, 'blur', () => { composing = false; shiftEnter = false; send('blur'); });
     listen(input, 'selectionchange', () => {
         if (!composing && document.activeElement === input) send('selection');
     });
@@ -65,13 +65,17 @@ export function editor(host, form, area, send) {
         send('files', Array.from(data.files));
         if (!data.types.includes('text/plain')) event.preventDefault();
     });
+    // Software keyboards can report Send through beforeinput without an Enter keydown.
     listen(input, 'beforeinput', event => {
-        if (submit && !composing && !event.isComposing && event.inputType === 'insertParagraph') {
+        if (!submit || composing || event.isComposing || shiftEnter || !event.cancelable) return;
+        if (event.inputType === 'insertParagraph' || event.inputType === 'insertLineBreak') {
             event.preventDefault();
             send('submit');
         }
     });
+    listen(input, 'keyup', () => { shiftEnter = false; });
     listen(input, 'keydown', event => {
+        shiftEnter = event.key === 'Enter' && event.shiftKey;
         if (event.isComposing || composing || event.keyCode === 229) return;
         const key = event.key;
         if (key === 'Enter' && !area && input.autocomplete === 'username') {

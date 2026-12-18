@@ -79,13 +79,21 @@ impl<S> Drop for Root<S> {
     }
 }
 fn root<S: 'static, R>(f: impl FnOnce(&mut Root<S>) -> R) -> R {
-    ROOT.with_borrow_mut(|r| f(r.as_mut().unwrap().downcast_mut().unwrap()))
+    // Callbacks can ask which editor is active while they mutate a slot.
+    ROOT.with_borrow(|r| {
+        let state = r
+            .as_ref()
+            .unwrap()
+            .downcast_ref::<RefCell<Root<S>>>()
+            .unwrap();
+        f(&mut state.borrow_mut())
+    })
 }
 pub(super) fn touch() -> bool {
     web_sys::window().is_some_and(|w| w.navigator().max_touch_points() > 0)
 }
 pub(super) fn enabled<S: 'static>() -> bool {
-    ROOT.with_borrow(|r| r.as_ref().is_some_and(|r| r.is::<Root<S>>()))
+    ROOT.with_borrow(|r| r.as_ref().is_some_and(|r| r.is::<RefCell<Root<S>>>()))
 }
 pub(super) fn app<S: 'static>(mut spec: AppSpec<S>) -> App<S> {
     let view = spec.view;
@@ -96,13 +104,13 @@ pub(super) fn app<S: 'static>(mut spec: AppSpec<S>) -> App<S> {
         page
     };
     let app = App::new(spec);
-    ROOT.set(Some(Box::new(Root {
+    ROOT.set(Some(Box::new(RefCell::new(Root {
         handle: app.handle(),
         view,
         form: credentials(),
         slots: HashMap::new(),
         next: 0,
-    })));
+    }))));
     app
 }
 
@@ -169,11 +177,6 @@ impl<S: 'static> Slot<S> {
             && let Some(blur) = &self.events.blur
         {
             blur(s, tx);
-        }
-        if event == "submit"
-            && let Some(submit) = &self.events.submit
-        {
-            submit(s, tx);
         }
         if let Some(key) = key {
             if self.events.key.as_ref().is_some_and(|f| f(s, &key, tx)) {
@@ -285,10 +288,13 @@ pub(super) fn build<S: 'static, const AREA: bool>(field: Field<'_, S, AREA>, k: 
                     return;
                 }
                 let h = data.as_f64().unwrap_or_default() as f32;
-                let key = if event == "key" {
-                    key_event(data.unchecked_into())
-                } else {
-                    None
+                let key = match event.as_str() {
+                    "key" => key_event(data.unchecked_into()),
+                    "submit" => Some(KeyEvent {
+                        key: Key::Enter,
+                        mods: Mods::default(),
+                    }),
+                    _ => None,
                 };
                 handle.update(move |s, tx| {
                     root(|r: &mut Root<S>| {
