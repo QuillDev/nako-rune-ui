@@ -537,6 +537,8 @@ impl LightboxState {
 
 pub struct Lightbox<'a> {
     pub image: Option<&'a rune::Image>,
+    /// Drawn over the image, following its zoom and pan.
+    pub overlay: Option<El>,
     pub key: &'a str,
     pub index: usize,
     pub count: usize,
@@ -555,6 +557,7 @@ impl Lightbox<'_> {
     ) {
         let Self {
             image,
+            overlay,
             key,
             index,
             count,
@@ -599,6 +602,7 @@ impl Lightbox<'_> {
                 .radius(radius)
                 .clip_rounded(radius)
                 .pixels(img.pixels())
+                .children(overlay.map(|overlay| overlay.radius(radius)))
                 .live_offset(&state.live_offset)
                 .instant_changes();
             if !state.zoomed() {
