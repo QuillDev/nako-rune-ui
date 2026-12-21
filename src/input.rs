@@ -64,6 +64,8 @@ pub struct Field<'a, S, const AREA: bool> {
     autofill: Autofill,
     rows: (usize, usize),
     scroll_bar: bool,
+    #[cfg(target_arch = "wasm32")]
+    complete_on_tab: bool,
     pills: Option<Pills>,
     paste: Option<PasteHandler<S>>,
     events: Events<S>,
@@ -100,6 +102,8 @@ impl<'a, S: 'static, const AREA: bool> Field<'a, S, AREA> {
             autofill: Autofill::Off,
             rows: (3, 3),
             scroll_bar: false,
+            #[cfg(target_arch = "wasm32")]
+            complete_on_tab: false,
             pills: None,
             paste: None,
             events: Events {
@@ -215,6 +219,11 @@ impl<S: 'static> TextInput<'_, S> {
     }
     pub fn trailing(mut self, el: El) -> Self {
         self.trailing = Some(el);
+        self
+    }
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn complete_on_tab(mut self, enabled: bool) -> Self {
+        self.complete_on_tab = enabled;
         self
     }
     pub fn on_key(mut self, f: impl Fn(&mut S, &KeyEvent, &mut Tx) -> bool + 'static) -> Self {
