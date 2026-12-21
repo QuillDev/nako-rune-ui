@@ -26,7 +26,7 @@ export function editor(host, form, area, send) {
     const events = new AbortController();
     const listen = (target, name, callback, capture = false) =>
         target.addEventListener(name, callback, {signal: events.signal, capture});
-    let composing = false, secure = false, submit = false, keys = false, files = false;
+    let composing = false, secure = false, submit = false, keys = false, tab = false, files = false;
     let height = 0, pending = false, shiftEnter = false;
     const measure = () => {
         if (!area || !input.clientWidth) return;
@@ -84,8 +84,9 @@ export function editor(host, form, area, send) {
         }
         const commit = key === 'Enter' && !event.shiftKey && submit;
         if (!commit && !(keys && ['ArrowUp', 'ArrowDown', 'Escape', 'Tab', 'Backspace'].includes(key))) return;
-        if (key === 'Backspace' && input.value !== '') return;
-        if (commit || (!area && key.startsWith('Arrow'))) event.preventDefault();
+        if (key === 'Backspace' && input.value !== '' &&
+            (area || input.inputMode !== 'search' || input.selectionStart !== 0 || input.selectionEnd !== 0)) return;
+        if (commit || (!area && key.startsWith('Arrow')) || (key === 'Tab' && tab && !event.shiftKey)) event.preventDefault();
         if (commit && event.repeat) return;
         send('key', event);
     });
@@ -98,10 +99,11 @@ export function editor(host, form, area, send) {
         input,
         acknowledge() { pending = false; },
         update(value, hint, label, mode, fill, secret, revealed, disabled, readonly, invalid,
-               canSubmit, hasKeys, acceptsFiles, css) {
+               canSubmit, hasKeys, completeOnTab, acceptsFiles, css) {
             secure = secret;
             submit = canSubmit;
             keys = hasKeys;
+            tab = completeOnTab;
             files = acceptsFiles;
             const type = secure && !revealed ? 'password' : 'text';
             if (!area && input.type !== type) input.type = type;

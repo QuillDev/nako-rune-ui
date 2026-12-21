@@ -42,6 +42,7 @@ extern "C" {
         invalid: bool,
         submit: bool,
         keys: bool,
+        complete_on_tab: bool,
         files: bool,
         css: &str,
     );
@@ -339,6 +340,7 @@ pub(super) fn build<S: 'static, const AREA: bool>(field: Field<'_, S, AREA>, k: 
             field.invalid,
             slot.events.submit.is_some(),
             slot.events.key.is_some(),
+            field.complete_on_tab,
             slot.events.files.is_some(),
             &css,
         );

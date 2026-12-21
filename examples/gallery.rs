@@ -1,7 +1,7 @@
 //! Run with `cargo run --example gallery -- --scene dialog`.
 use nako_rune_ui::{
-    Modal, TextArea, TextInput, dropdown, icons, input_app, modal::ModalHost, nako_kit,
-    slide_to_confirm,
+    Modal, SearchBar, SearchField, SearchState, TextArea, TextInput, dropdown, icons, input_app,
+    modal::ModalHost, nako_kit, slide_to_confirm,
 };
 use nako_rune_ui::lightbox::{GalleryKind, LightboxHost, LightboxState};
 use rune::{AppSpec, Cx, El, TextEdit, col, row, text};
@@ -12,6 +12,7 @@ struct Gallery {
     gallery: Option<usize>,
     lightbox: LightboxState,
     inputs: bool,
+    search: Option<SearchState>,
     name: TextEdit,
     notes: TextEdit,
     light: bool,
@@ -51,6 +52,22 @@ fn view(s: &Gallery, cx: &mut Cx<Gallery>) -> El {
     if let Some(index) = s.gallery {
         let slide = page.child(text(format!("{} / 3", index + 1)).color(k.c.text_base));
         page = s.lightbox.gallery_arrows(slide, cx, GalleryKind::Image, index, 3);
+    } else if let Some(search) = &s.search {
+        let bar = SearchBar::new("projects", search, |s: &mut Gallery| s.search.as_mut().unwrap())
+            .placeholder("Search projects...")
+            .phone(nako_rune_ui::is_phone(cx))
+            .fields([
+                SearchField::new("status", vec![
+                    ComboboxOption::new("open", "Open"),
+                    ComboboxOption::new("done", "Done"),
+                ]),
+                SearchField::new("team", vec![
+                    ComboboxOption::new("ui", "Design"),
+                    ComboboxOption::new("eng", "Engineering"),
+                ]).multiple(),
+            ])
+            .build(k, &mut layer);
+        page = page.child(col().w_full().max_w(660.).px(16.).child(bar));
     } else if s.inputs || cfg!(target_arch = "wasm32") {
         page = page.child(
             col()
@@ -169,6 +186,7 @@ fn main() {
     input_app(AppSpec::<Gallery> {
         scenes: &[
             ("arrows", |s| s.gallery = Some(1)),
+            ("search", |s| s.search = Some(SearchState::default())),
             ("inputs", |s| {
                 s.inputs = true;
                 s.notes = TextEdit::new("Share with ");
