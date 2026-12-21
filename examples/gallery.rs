@@ -1,4 +1,4 @@
-//! Run with `cargo run --example gallery -- --scene dialog`.
+//! Run with `nako-cargo run --example gallery -- --scene dialog` (or replace `nako-cargo` with `cargo`).
 use nako_rune_ui::{
     Modal, SearchBar, SearchField, SearchState, TextArea, TextInput, dropdown, icons, input_app,
     modal::ModalHost, nako_kit, slide_to_confirm,
